@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoxelClient – Badge Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#06060f;--bg2:#0a0a18;--surface:#0d0d20;--surface2:#111128;
+  --border:#1a2044;--border2:rgba(74,140,255,.2);
+  --blue:#4a8cff;--blue-dim:#1a3a8a;
+  --red:#cc2200;--red-dim:#7a1400;
+  --orange:#ff6600;--green:#2ecc71;--purple:#aa44cc;
+  --gold:#ffcc00;--teal:#1abc9c;
+  --text:#dde4ff;--text-dim:#667799;--text-xs:#445566;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:'Exo 2',sans-serif;display:flex;flex-direction:column}
+
+/* ── TOPBAR ── */
+.topbar{height:52px;background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;padding:0 24px;flex-shrink:0}
+.topbar-logo{display:flex;align-items:center;gap:10px;font-family:'Rajdhani',sans-serif;font-size:1.2rem;font-weight:700;letter-spacing:.08em}
+.logo-circle{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#1a2a66,#3366cc);
+  display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:800;
+  box-shadow:0 0 14px rgba(74,140,255,.5)}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.admin-badge{font-family:'Share Tech Mono',monospace;font-size:.72rem;color:var(--blue);
+  background:rgba(74,140,255,.1);border:1px solid rgba(74,140,255,.25);border-radius:4px;padding:3px 10px}
+.btn-logout{background:none;border:1px solid var(--border);color:var(--text-dim);padding:5px 14px;
+  border-radius:4px;cursor:pointer;font-size:.8rem;transition:all .2s}
+.btn-logout:hover{border-color:var(--red);color:var(--red)}
+
+/* ── LAYOUT ── */
+.layout{display:flex;flex:1;overflow:hidden}
+.sidebar{width:200px;background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;flex-shrink:0;padding:16px 0}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 20px;cursor:pointer;
+  font-size:.88rem;color:var(--text-dim);transition:all .15s;position:relative;user-select:none}
+.nav-item:hover{color:var(--text);background:rgba(74,140,255,.06)}
+.nav-item.active{color:var(--blue);background:rgba(74,140,255,.1)}
+.nav-item.active::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--blue)}
+.nav-icon{width:18px;text-align:center;font-size:.95rem}
+.nav-sep{height:1px;background:var(--border);margin:8px 16px}
+
+/* ── MAIN ── */
+.main{flex:1;overflow-y:auto;padding:28px 32px}
+.page{display:none}
+.page.active{display:block}
+
+/* ── PAGE HEADER ── */
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+.page-title{font-family:'Rajdhani',sans-serif;font-size:1.7rem;font-weight:700;letter-spacing:.04em}
+.page-sub{font-family:'Share Tech Mono',monospace;font-size:.72rem;color:var(--text-dim);margin-top:2px}
+
+/* ── STAT CARDS ── */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:18px 20px;position:relative;overflow:hidden}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--c,var(--blue))}
+.stat-value{font-family:'Rajdhani',sans-serif;font-size:2rem;font-weight:700;color:var(--c,var(--blue))}
+.stat-label{font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text-dim);
+  letter-spacing:.1em;text-transform:uppercase;margin-top:2px}
+
+/* ── TABLES ── */
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.table-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;
+  border-bottom:1px solid var(--border)}
+.table-search{background:var(--bg2);border:1px solid var(--border);border-radius:6px;
+  padding:6px 12px;color:var(--text);font-size:.85rem;width:240px;outline:none;
+  font-family:'Share Tech Mono',monospace}
+.table-search:focus{border-color:var(--blue-dim)}
+.table-search::placeholder{color:var(--text-xs)}
+
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:10px 16px;font-family:'Share Tech Mono',monospace;
+  font-size:.68rem;color:var(--text-dim);letter-spacing:.12em;text-transform:uppercase;
+  border-bottom:1px solid var(--border);background:rgba(0,0,0,.2)}
+td{padding:12px 16px;font-size:.87rem;border-bottom:1px solid rgba(26,32,68,.6);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(74,140,255,.03)}
+
+/* ── BADGES ── */
+.badge-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;
+  font-family:'Share Tech Mono',monospace;font-size:.72rem;font-weight:600;letter-spacing:.05em}
+.badge-none{color:var(--text-dim);font-size:.8rem;font-style:italic}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:6px;
+  border:none;cursor:pointer;font-size:.83rem;font-weight:600;letter-spacing:.04em;transition:all .15s}
+.btn-primary{background:var(--blue-dim);color:#fff}
+.btn-primary:hover{background:var(--blue);box-shadow:0 0 14px rgba(74,140,255,.4)}
+.btn-danger{background:rgba(204,34,0,.15);color:var(--red);border:1px solid rgba(204,34,0,.25)}
+.btn-danger:hover{background:rgba(204,34,0,.3)}
+.btn-sm{padding:4px 10px;font-size:.75rem}
+.btn-ghost{background:none;color:var(--text-dim);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--blue);color:var(--blue)}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:14px;
+  padding:32px;width:480px;max-width:94vw;position:relative;
+  box-shadow:0 24px 80px rgba(0,0,0,.6)}
+.modal::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--blue),transparent);border-radius:14px 14px 0 0}
+.modal-title{font-family:'Rajdhani',sans-serif;font-size:1.3rem;font-weight:700;margin-bottom:20px}
+.modal-close{position:absolute;top:14px;right:16px;background:none;border:none;
+  color:var(--text-dim);cursor:pointer;font-size:1.1rem;line-height:1;padding:4px 8px}
+.modal-close:hover{color:var(--red)}
+
+/* ── FORM ── */
+.field{margin-bottom:16px}
+.field label{display:block;font-family:'Share Tech Mono',monospace;font-size:.7rem;
+  color:var(--text-dim);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;background:var(--bg2);
+  border:1px solid var(--border);border-radius:6px;padding:9px 12px;color:var(--text);
+  font-size:.88rem;outline:none;transition:border-color .2s;font-family:inherit}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue-dim)}
+.field select option{background:var(--surface)}
+.field textarea{resize:vertical;min-height:72px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.color-preview{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);flex-shrink:0}
+.color-row{display:flex;align-items:center;gap:8px}
+.color-row input[type=color]{width:36px;height:28px;padding:2px;background:var(--bg2);
+  border:1px solid var(--border);border-radius:4px;cursor:pointer}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;padding-top:16px;
+  border-top:1px solid var(--border)}
+
+/* ── BADGE COLOR DOT ── */
+.color-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px}
+
+/* ── ACTION ROW ── */
+.actions{display:flex;gap:6px}
+
+/* ── AUDIT LOG ── */
+.log-entry{display:grid;grid-template-columns:160px 80px 1fr 1fr;gap:12px;
+  padding:9px 16px;border-bottom:1px solid rgba(26,32,68,.5);font-size:.82rem;align-items:center}
+.log-entry:last-child{border-bottom:none}
+.log-time{font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim)}
+.log-action{font-family:'Share Tech Mono',monospace;font-size:.7rem;padding:2px 7px;
+  border-radius:3px;text-align:center}
+.log-admin{color:var(--blue);font-size:.8rem}
+
+/* ── LOGIN ── */
+#login-page{position:fixed;inset:0;background:var(--bg);display:flex;
+  align-items:center;justify-content:center;z-index:200;flex-direction:column;gap:0}
+#login-page canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+.login-card{position:relative;z-index:1;background:var(--surface);border:1px solid var(--border2);
+  border-radius:14px;padding:40px 40px 36px;width:380px;text-align:center}
+.login-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--blue),transparent);border-radius:14px 14px 0 0}
+.login-logo{width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#1a2a66,#3366cc);
+  display:flex;align-items:center;justify-content:center;font-family:'Rajdhani',sans-serif;
+  font-size:1.8rem;font-weight:800;margin:0 auto 16px;box-shadow:0 0 24px rgba(74,140,255,.5)}
+.login-title{font-family:'Rajdhani',sans-serif;font-size:1.5rem;font-weight:700;margin-bottom:4px}
+.login-sub{font-family:'Share Tech Mono',monospace;font-size:.72rem;color:var(--text-dim);margin-bottom:28px}
+.login-error{color:var(--red);font-size:.82rem;margin-top:10px;min-height:18px}
+.login-btn{width:100%;padding:12px;margin-top:16px;background:var(--blue-dim);color:#fff;
+  border:none;border-radius:6px;font-size:.95rem;font-weight:700;cursor:pointer;
+  transition:all .2s;letter-spacing:.04em}
+.login-btn:hover{background:var(--blue);box-shadow:0 0 18px rgba(74,140,255,.4)}
+
+/* ── TOAST ── */
+.toast-wrap{position:fixed;bottom:24px;right:24px;z-index:999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 18px;border-radius:8px;font-size:.85rem;animation:toastIn .3s ease;
+  backdrop-filter:blur(8px)}
+.toast.success{background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.3);color:var(--green)}
+.toast.error  {background:rgba(204,34,0,.15);border:1px solid rgba(204,34,0,.3);color:var(--red)}
+.toast.info   {background:rgba(74,140,255,.15);border:1px solid rgba(74,140,255,.3);color:var(--blue)}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+
+/* ── EMPTY STATE ── */
+.empty{text-align:center;padding:48px;color:var(--text-dim);font-size:.9rem}
+.empty-icon{font-size:2.5rem;margin-bottom:12px;opacity:.4}
+
+::-webkit-scrollbar{width:6px;background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ── LOGIN ─────────────────────────────────────────────────────────────── -->
+<div id="login-page">
+  <canvas id="login-canvas"></canvas>
+  <div class="login-card">
+    <div class="login-logo">V</div>
+    <div class="login-title">VoxelClient</div>
+    <div class="login-sub">BADGE ADMIN PANEL</div>
+    <div class="field"><label>Benutzername</label>
+      <input id="login-user" type="text" placeholder="admin" autocomplete="username">
+    </div>
+    <div class="field"><label>Passwort</label>
+      <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <div class="login-error" id="login-error"></div>
+    <button class="login-btn" onclick="doLogin()">Anmelden</button>
+  </div>
+</div>
+
+<!-- ── APP ───────────────────────────────────────────────────────────────── -->
+<div id="app" style="display:none;flex-direction:column;height:100%">
+
+  <div class="topbar">
+    <div class="topbar-logo">
+      <div class="logo-circle">V</div>
+      VoxelClient <span style="color:var(--text-dim);font-weight:400;font-size:.9rem">&nbsp;/ Badge Admin</span>
+    </div>
+    <div class="topbar-right">
+      <span class="admin-badge" id="admin-name-badge">admin</span>
+      <button class="btn-logout" onclick="logout()">Abmelden</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="sidebar">
+      <div class="nav-item active" onclick="showPage('dashboard')" id="nav-dashboard">
+        <span class="nav-icon">📊</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="showPage('players')" id="nav-players">
+        <span class="nav-icon">👥</span> Spieler
+      </div>
+      <div class="nav-item" onclick="showPage('badges')" id="nav-badges">
+        <span class="nav-icon">✦</span> Badges
+      </div>
+      <div class="nav-sep"></div>
+      <div class="nav-item" onclick="showPage('audit')" id="nav-audit">
+        <span class="nav-icon">📋</span> Audit Log
+      </div>
+      <div class="nav-item" onclick="showPage('settings')" id="nav-settings">
+        <span class="nav-icon">⚙</span> Einstellungen
+      </div>
+    </div>
+
+    <div class="main">
+
+      <!-- ── DASHBOARD ── -->
+      <div class="page active" id="page-dashboard">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Dashboard</div>
+            <div class="page-sub">ÜBERSICHT · VOXELCLIENT BADGE SYSTEM</div>
+          </div>
+          <button class="btn btn-ghost" onclick="loadDashboard()">↺ Aktualisieren</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card" style="--c:var(--blue)">
+            <div class="stat-value" id="stat-players">–</div>
+            <div class="stat-label">Spieler</div>
+          </div>
+          <div class="stat-card" style="--c:var(--gold)">
+            <div class="stat-value" id="stat-badges">–</div>
+            <div class="stat-label">Badges</div>
+          </div>
+          <div class="stat-card" style="--c:var(--green)">
+            <div class="stat-value" id="stat-admins">–</div>
+            <div class="stat-label">Admins</div>
+          </div>
+          <div class="stat-card" style="--c:var(--purple)">
+            <div class="stat-value" id="stat-activity">–</div>
+            <div class="stat-label">Letzte Aktivität</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <div class="table-head">
+            <span style="font-family:'Share Tech Mono',monospace;font-size:.75rem;color:var(--text-dim);letter-spacing:.1em">ZULETZT HINZUGEFÜGTE SPIELER</span>
+          </div>
+          <table>
+            <thead><tr>
+              <th>Spieler</th><th>UUID</th><th>Badge</th><th>Hinzugefügt</th>
+            </tr></thead>
+            <tbody id="dashboard-recent"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── SPIELER ── -->
+      <div class="page" id="page-players">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Spieler</div>
+            <div class="page-sub">BADGE-ZUWEISUNG VERWALTEN</div>
+          </div>
+          <button class="btn btn-primary" onclick="openAddPlayer()">＋ Spieler hinzufügen</button>
+        </div>
+        <div class="table-wrap">
+          <div class="table-head">
+            <input class="table-search" placeholder="Suche nach Name oder UUID…" oninput="searchPlayers(this.value)">
+            <button class="btn btn-ghost btn-sm" onclick="loadPlayers()">↺</button>
+          </div>
+          <table>
+            <thead><tr>
+              <th>Spieler</th><th>UUID</th><th>Badge</th><th>Hinzugefügt von</th><th>Notiz</th><th>Aktionen</th>
+            </tr></thead>
+            <tbody id="players-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── BADGES ── -->
+      <div class="page" id="page-badges">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Badges</div>
+            <div class="page-sub">BADGE-TYPEN VERWALTEN</div>
+          </div>
+          <button class="btn btn-primary" onclick="openAddBadge()">＋ Badge erstellen</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Badge</th><th>Anzeige</th><th>Farbe</th><th>Priorität</th><th>Spieler</th><th>Aktionen</th>
+            </tr></thead>
+            <tbody id="badges-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── AUDIT ── -->
+      <div class="page" id="page-audit">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Audit Log</div>
+            <div class="page-sub">LETZTE 200 AKTIONEN</div>
+          </div>
+          <button class="btn btn-ghost" onclick="loadAudit()">↺ Aktualisieren</button>
+        </div>
+        <div class="table-wrap">
+          <div class="log-entry" style="border-bottom:1px solid var(--border);padding:8px 16px">
+            <span style="font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text-dim)">ZEITPUNKT</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text-dim)">AKTION</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text-dim)">ADMIN</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text-dim)">DETAIL</span>
+          </div>
+          <div id="audit-list"></div>
+        </div>
+      </div>
+
+      <!-- ── SETTINGS ── -->
+      <div class="page" id="page-settings">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Einstellungen</div>
+            <div class="page-sub">KONTO & API</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+          <div class="table-wrap" style="padding:24px">
+            <div style="font-family:'Rajdhani',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:20px">Passwort ändern</div>
+            <div class="field"><label>Aktuelles Passwort</label>
+              <input id="pw-old" type="password" placeholder="••••••••">
+            </div>
+            <div class="field"><label>Neues Passwort</label>
+              <input id="pw-new" type="password" placeholder="Mindestens 8 Zeichen">
+            </div>
+            <div class="field"><label>Bestätigen</label>
+              <input id="pw-confirm" type="password" placeholder="Wiederholen">
+            </div>
+            <button class="btn btn-primary" onclick="changePassword()">Passwort speichern</button>
+          </div>
+          <div class="table-wrap" style="padding:24px">
+            <div style="font-family:'Rajdhani',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:20px">API Endpunkte</div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:.75rem;color:var(--text-dim);line-height:2">
+              <div style="color:var(--green)">GET</div>
+              <div style="margin-left:12px;margin-bottom:8px;color:var(--text)">/api/players/:uuid</div>
+              <div style="color:var(--green)">GET</div>
+              <div style="margin-left:12px;margin-bottom:8px;color:var(--text)">/api/badges/public</div>
+            </div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim);margin-top:12px">
+              Diese Endpunkte sind öffentlich und werden vom Minecraft-Client genutzt.
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /.main -->
+  </div><!-- /.layout -->
+</div><!-- /#app -->
+
+<!-- ── MODALS ──────────────────────────────────────────────────────────── -->
+
+<!-- Spieler Modal -->
+<div class="modal-overlay" id="modal-player">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-player')">✕</button>
+    <div class="modal-title" id="modal-player-title">Spieler hinzufügen</div>
+    <input type="hidden" id="player-edit-uuid">
+    <div class="field-row">
+      <div class="field"><label>Spielername</label>
+        <input id="player-username" type="text" placeholder="Notch">
+      </div>
+      <div class="field"><label>UUID</label>
+        <input id="player-uuid" type="text" placeholder="xxxxxxxx-xxxx-…">
+      </div>
+    </div>
+    <div class="field"><label>Badge zuweisen</label>
+      <select id="player-badge"></select>
+    </div>
+    <div class="field"><label>Notiz (intern)</label>
+      <textarea id="player-note" placeholder="Interne Notiz…"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-player')">Abbrechen</button>
+      <button class="btn btn-primary" onclick="savePlayer()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Badge Modal -->
+<div class="modal-overlay" id="modal-badge">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-badge')">✕</button>
+    <div class="modal-title" id="modal-badge-title">Badge erstellen</div>
+    <input type="hidden" id="badge-edit-id">
+    <div class="field-row">
+      <div class="field"><label>Interner Name</label>
+        <input id="badge-name" type="text" placeholder="creator">
+      </div>
+      <div class="field"><label>Anzeigename</label>
+        <input id="badge-display" type="text" placeholder="Creator">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Icon</label>
+        <input id="badge-icon" type="text" placeholder="✦" maxlength="4">
+      </div>
+      <div class="field"><label>Priorität</label>
+        <input id="badge-priority" type="number" placeholder="100" value="0">
+      </div>
+    </div>
+    <div class="field"><label>Farbe</label>
+      <div class="color-row">
+        <input type="color" id="badge-color-picker" value="#888888" oninput="document.getElementById('badge-color').value=this.value">
+        <input id="badge-color" type="text" placeholder="#888888" oninput="document.getElementById('badge-color-picker').value=this.value" style="flex:1">
+      </div>
+    </div>
+    <div class="field"><label>Beschreibung</label>
+      <textarea id="badge-description" placeholder="Beschreibung des Badges…"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-badge')">Abbrechen</button>
+      <button class="btn btn-primary" onclick="saveBadge()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let TOKEN = localStorage.getItem('badge_token') || '';
+let allBadges = [];
+let allPlayers = [];
+
+// ── API ────────────────────────────────────────────────────────────────────
+const API = '';
+
+async function api(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${TOKEN}`
+    },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Fehler');
+  return data;
+}
+
+// ── Auth ───────────────────────────────────────────────────────────────────
+async function doLogin() {
+  const user = document.getElementById('login-user').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  document.getElementById('login-error').textContent = '';
+  try {
+    const data = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: user, password: pass })
+    }).then(r => r.json());
+
+    if (data.error) throw new Error(data.error);
+    TOKEN = data.token;
+    localStorage.setItem('badge_token', TOKEN);
+    document.getElementById('admin-name-badge').textContent = data.username;
+    showApp();
+  } catch (e) {
+    document.getElementById('login-error').textContent = e.message;
+  }
+}
+
+function logout() {
+  TOKEN = '';
+  localStorage.removeItem('badge_token');
+  document.getElementById('login-page').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+}
+
+function showApp() {
+  document.getElementById('login-page').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  loadDashboard();
+  loadBadges();
+  loadPlayers();
+}
+
+// Auto-login
+if (TOKEN) {
+  showApp();
+}
+
+// Enter-Login
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('login-page').style.display !== 'none') {
+    doLogin();
+  }
+});
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+
+  if (name === 'audit') loadAudit();
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function toast(msg, type = 'success') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ── Dashboard ──────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const stats = await api('GET', '/api/stats');
+    document.getElementById('stat-players').textContent = stats.players;
+    document.getElementById('stat-badges').textContent = stats.badges;
+    document.getElementById('stat-admins').textContent = stats.admins;
+    document.getElementById('stat-activity').textContent =
+        stats.lastLog ? new Date(stats.lastLog.at).toLocaleTimeString('de') : '–';
+
+    const players = await api('GET', '/api/players');
+    const recent = players.slice(0, 8);
+    document.getElementById('dashboard-recent').innerHTML = recent.length === 0
+      ? `<tr><td colspan="4"><div class="empty"><div class="empty-icon">👥</div>Noch keine Spieler</div></td></tr>`
+      : recent.map(p => `
+        <tr>
+          <td><strong>${esc(p.username)}</strong></td>
+          <td style="font-family:'Share Tech Mono',monospace;font-size:.75rem;color:var(--text-dim)">${esc(p.uuid)}</td>
+          <td>${p.badge_id ? badgePill(p) : '<span class="badge-none">keins</span>'}</td>
+          <td style="font-family:'Share Tech Mono',monospace;font-size:.75rem;color:var(--text-dim)">${p.added_at?.slice(0,16).replace('T',' ') || ''}</td>
+        </tr>`).join('');
+  } catch (e) {
+    if (e.message.includes('401')) logout();
+  }
+}
+
+// ── Badges ─────────────────────────────────────────────────────────────────
+async function loadBadges() {
+  allBadges = await api('GET', '/api/badges');
+  renderBadges();
+  renderBadgeSelect();
+}
+
+function renderBadges() {
+  const tbody = document.getElementById('badges-tbody');
+  tbody.innerHTML = allBadges.length === 0
+    ? `<tr><td colspan="6"><div class="empty"><div class="empty-icon">✦</div>Keine Badges</div></td></tr>`
+    : allBadges.map(b => `
+      <tr>
+        <td>
+          <span style="font-family:'Share Tech Mono',monospace;font-size:.8rem">${esc(b.name)}</span>
+        </td>
+        <td>
+          <span class="badge-pill" style="background:${b.color}22;color:${b.color};border:1px solid ${b.color}44">
+            ${esc(b.icon)} ${esc(b.display)}
+          </span>
+        </td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="width:14px;height:14px;border-radius:50%;background:${b.color};display:inline-block"></span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:.78rem">${esc(b.color)}</span>
+          </div>
+        </td>
+        <td style="font-family:'Share Tech Mono',monospace;font-size:.8rem">${b.priority}</td>
+        <td style="font-family:'Share Tech Mono',monospace;font-size:.8rem;color:var(--blue)">${b.playerCount}</td>
+        <td><div class="actions">
+          <button class="btn btn-ghost btn-sm" onclick="openEditBadge(${b.id})">Bearbeiten</button>
+          ${b.name !== 'player' ? `<button class="btn btn-danger btn-sm" onclick="deleteBadge(${b.id},'${esc(b.name)}')">Löschen</button>` : ''}
+        </div></td>
+      </tr>`).join('');
+}
+
+function renderBadgeSelect() {
+  const sel = document.getElementById('player-badge');
+  sel.innerHTML = '<option value="">– Kein Badge –</option>' +
+    allBadges.map(b => `<option value="${b.id}">${b.icon} ${b.display}</option>`).join('');
+}
+
+// ── Spieler ────────────────────────────────────────────────────────────────
+async function loadPlayers(search = '') {
+  allPlayers = await api('GET', `/api/players${search ? '?search='+encodeURIComponent(search) : ''}`);
+  renderPlayers();
+}
+
+function searchPlayers(val) {
+  clearTimeout(window._searchTimer);
+  window._searchTimer = setTimeout(() => loadPlayers(val), 300);
+}
+
+function renderPlayers() {
+  const tbody = document.getElementById('players-tbody');
+  tbody.innerHTML = allPlayers.length === 0
+    ? `<tr><td colspan="6"><div class="empty"><div class="empty-icon">👥</div>Keine Spieler gefunden</div></td></tr>`
+    : allPlayers.map(p => `
+      <tr>
+        <td><strong>${esc(p.username)}</strong></td>
+        <td style="font-family:'Share Tech Mono',monospace;font-size:.72rem;color:var(--text-dim)">${esc(p.uuid)}</td>
+        <td>${p.badge_id ? badgePill(p) : '<span class="badge-none">keins</span>'}</td>
+        <td style="font-family:'Share Tech Mono',monospace;font-size:.72rem;color:var(--text-dim)">${esc(p.added_by)}</td>
+        <td style="color:var(--text-dim);font-size:.82rem">${esc(p.note || '')}</td>
+        <td><div class="actions">
+          <button class="btn btn-ghost btn-sm" onclick="openEditPlayer('${esc(p.uuid)}')">Bearbeiten</button>
+          <button class="btn btn-danger btn-sm" onclick="deletePlayer('${esc(p.uuid)}','${esc(p.username)}')">Entfernen</button>
+        </div></td>
+      </tr>`).join('');
+}
+
+function badgePill(p) {
+  return `<span class="badge-pill" style="background:${p.color}22;color:${p.color};border:1px solid ${p.color}44">${esc(p.icon||'✦')} ${esc(p.display||p.badge_name)}</span>`;
+}
+
+// ── Player Modal ───────────────────────────────────────────────────────────
+function openAddPlayer() {
+  document.getElementById('modal-player-title').textContent = 'Spieler hinzufügen';
+  document.getElementById('player-edit-uuid').value = '';
+  document.getElementById('player-username').value = '';
+  document.getElementById('player-uuid').value = '';
+  document.getElementById('player-uuid').disabled = false;
+  document.getElementById('player-badge').value = '';
+  document.getElementById('player-note').value = '';
+  openModal('modal-player');
+}
+
+function openEditPlayer(uuid) {
+  const p = allPlayers.find(x => x.uuid === uuid);
+  if (!p) return;
+  document.getElementById('modal-player-title').textContent = 'Spieler bearbeiten';
+  document.getElementById('player-edit-uuid').value = p.uuid;
+  document.getElementById('player-username').value = p.username;
+  document.getElementById('player-uuid').value = p.uuid;
+  document.getElementById('player-uuid').disabled = true;
+  document.getElementById('player-badge').value = p.badge_id || '';
+  document.getElementById('player-note').value = p.note || '';
+  openModal('modal-player');
+}
+
+async function savePlayer() {
+  const editUuid = document.getElementById('player-edit-uuid').value;
+  const uuid     = document.getElementById('player-uuid').value.trim();
+  const username = document.getElementById('player-username').value.trim();
+  const badge_id = document.getElementById('player-badge').value || null;
+  const note     = document.getElementById('player-note').value.trim();
+
+  if (!username) return toast('Spielername erforderlich', 'error');
+
+  try {
+    if (editUuid) {
+      await api('PUT', `/api/players/${editUuid}`, { username, badge_id, note });
+      toast('Spieler aktualisiert');
+    } else {
+      if (!uuid) return toast('UUID erforderlich', 'error');
+      await api('POST', '/api/players', { uuid, username, badge_id, note });
+      toast('Spieler hinzugefügt');
+    }
+    closeModal('modal-player');
+    loadPlayers();
+    loadDashboard();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function deletePlayer(uuid, name) {
+  if (!confirm(`Spieler "${name}" wirklich entfernen?`)) return;
+  try {
+    await api('DELETE', `/api/players/${uuid}`);
+    toast(`${name} entfernt`);
+    loadPlayers();
+    loadDashboard();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ── Badge Modal ────────────────────────────────────────────────────────────
+function openAddBadge() {
+  document.getElementById('modal-badge-title').textContent = 'Badge erstellen';
+  document.getElementById('badge-edit-id').value = '';
+  document.getElementById('badge-name').value = '';
+  document.getElementById('badge-name').disabled = false;
+  document.getElementById('badge-display').value = '';
+  document.getElementById('badge-icon').value = '✦';
+  document.getElementById('badge-color').value = '#888888';
+  document.getElementById('badge-color-picker').value = '#888888';
+  document.getElementById('badge-priority').value = '0';
+  document.getElementById('badge-description').value = '';
+  openModal('modal-badge');
+}
+
+function openEditBadge(id) {
+  const b = allBadges.find(x => x.id === id);
+  if (!b) return;
+  document.getElementById('modal-badge-title').textContent = 'Badge bearbeiten';
+  document.getElementById('badge-edit-id').value = b.id;
+  document.getElementById('badge-name').value = b.name;
+  document.getElementById('badge-name').disabled = true;
+  document.getElementById('badge-display').value = b.display;
+  document.getElementById('badge-icon').value = b.icon;
+  document.getElementById('badge-color').value = b.color;
+  document.getElementById('badge-color-picker').value = b.color;
+  document.getElementById('badge-priority').value = b.priority;
+  document.getElementById('badge-description').value = b.description || '';
+  openModal('modal-badge');
+}
+
+async function saveBadge() {
+  const editId  = document.getElementById('badge-edit-id').value;
+  const name    = document.getElementById('badge-name').value.trim().toLowerCase();
+  const display = document.getElementById('badge-display').value.trim();
+  const color   = document.getElementById('badge-color').value.trim();
+  const icon    = document.getElementById('badge-icon').value.trim() || '✦';
+  const priority = parseInt(document.getElementById('badge-priority').value) || 0;
+  const description = document.getElementById('badge-description').value.trim();
+
+  if (!display) return toast('Anzeigename erforderlich', 'error');
+
+  try {
+    if (editId) {
+      await api('PUT', `/api/badges/${editId}`, { display, color, icon, priority, description });
+      toast('Badge aktualisiert');
+    } else {
+      if (!name) return toast('Interner Name erforderlich', 'error');
+      await api('POST', '/api/badges', { name, display, color, icon, priority, description });
+      toast('Badge erstellt');
+    }
+    closeModal('modal-badge');
+    loadBadges();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function deleteBadge(id, name) {
+  if (!confirm(`Badge "${name}" wirklich löschen?\nAlle zugewiesenen Spieler verlieren das Badge.`)) return;
+  try {
+    await api('DELETE', `/api/badges/${id}`);
+    toast(`Badge "${name}" gelöscht`);
+    loadBadges();
+    loadPlayers();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ── Audit ──────────────────────────────────────────────────────────────────
+async function loadAudit() {
+  const log = await api('GET', '/api/audit');
+  const colors = {
+    LOGIN:'var(--green)',ADD_PLAYER:'var(--blue)',REMOVE_PLAYER:'var(--red)',
+    UPDATE_PLAYER:'var(--gold)',CREATE_BADGE:'var(--purple)',DELETE_BADGE:'var(--red)',
+    UPDATE_BADGE:'var(--gold)',CHANGE_PASSWORD:'var(--orange)'
+  };
+  document.getElementById('audit-list').innerHTML = log.length === 0
+    ? `<div class="empty"><div class="empty-icon">📋</div>Keine Einträge</div>`
+    : log.map(e => `
+      <div class="log-entry">
+        <span class="log-time">${e.at?.slice(0,19).replace('T',' ')}</span>
+        <span class="log-action" style="background:${colors[e.action]||'var(--text-dim)'}22;color:${colors[e.action]||'var(--text-dim)'}">
+          ${e.action}
+        </span>
+        <span class="log-admin">${esc(e.admin)}</span>
+        <span style="color:var(--text-dim);font-size:.78rem">${esc((e.target||'') + (e.detail ? ' → '+e.detail : ''))}</span>
+      </div>`).join('');
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────
+async function changePassword() {
+  const old = document.getElementById('pw-old').value;
+  const nw  = document.getElementById('pw-new').value;
+  const cf  = document.getElementById('pw-confirm').value;
+  if (nw !== cf) return toast('Passwörter stimmen nicht überein', 'error');
+  try {
+    await api('POST', '/api/auth/change-password', { oldPassword: old, newPassword: nw });
+    toast('Passwort geändert');
+    ['pw-old','pw-new','pw-confirm'].forEach(id => document.getElementById(id).value = '');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ── Modal helpers ──────────────────────────────────────────────────────────
+function openModal(id)  { document.getElementById(id).classList.add('open') }
+function closeModal(id) { document.getElementById(id).classList.remove('open') }
+document.querySelectorAll('.modal-overlay').forEach(m =>
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open') }));
+
+// ── Escape ─────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Login Canvas Hintergrund ───────────────────────────────────────────────
+const lc = document.getElementById('login-canvas');
+const lx = lc.getContext('2d');
+let lt = 0;
+const lparts = Array.from({length:50},()=>({
+  x:Math.random(),y:Math.random(),
+  vx:(Math.random()-.5)*.0004,vy:(Math.random()-.5)*.0004,
+  r:Math.random()*1.5+.3,a:Math.random()*.4+.1
+}));
+function loginBg(ts) {
+  lt = ts * .0005;
+  lc.width = innerWidth; lc.height = innerHeight;
+  lx.clearRect(0,0,lc.width,lc.height);
+  [[.3,.3,.15,.1,1,300,'34,68,170'],[.7,.7,.1,.08,.8,240,'68,17,102']].forEach(b=>{
+    const bx=(b[0]+b[2]*Math.sin(lt+b[4]))*lc.width;
+    const by=(b[1]+b[3]*Math.cos(lt*b[4]))*lc.height;
+    const g=lx.createRadialGradient(bx,by,0,bx,by,b[5]);
+    g.addColorStop(0,`rgba(${b[6]},.1)`);g.addColorStop(1,`rgba(${b[6]},0)`);
+    lx.fillStyle=g;lx.fillRect(0,0,lc.width,lc.height);
+  });
+  lparts.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0)p.x=1;if(p.x>1)p.x=0;if(p.y<0)p.y=1;if(p.y>1)p.y=0;
+    lx.globalAlpha=p.a*(.6+.4*Math.sin(lt+p.x*10));
+    lx.fillStyle='#7aabff';lx.beginPath();
+    lx.arc(p.x*lc.width,p.y*lc.height,p.r,0,Math.PI*2);lx.fill();
+  });
+  lx.globalAlpha=1;
+  requestAnimationFrame(loginBg);
+}
+requestAnimationFrame(loginBg);
+</script>
+</body>
+</html>
